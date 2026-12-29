@@ -22,14 +22,67 @@
   canvas {
     display: block;
   }
+  #startScreen {
+    position: fixed;
+    inset: 0;
+    background: #000000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+    cursor: pointer;
+  }
+  #startBtn {
+    background: transparent;
+    border: 2px solid #ff1919;
+    color: #ff1919;
+    padding: 16px 36px;
+    font-size: 20px;
+    font-weight: 600;
+    border-radius: 50px;
+    box-shadow: 0 0 20px rgba(255, 25, 25, 0.5);
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
 </style>
 </head>
 <body>
+
+<div id="startScreen">
+  <button id="startBtn">Нажми ❤️</button>
+</div>
+
+<audio id="bgMusic" src="music.mp3" preload="auto"></audio>
 <canvas id="canvas"></canvas>
 
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
+const startScreen = document.getElementById('startScreen');
+const bgMusic = document.getElementById('bgMusic');
+
+const CLIP_START = 150; // 2:30
+const CLIP_END = 205;   // 3:25
+
+let started = false;
+
+startScreen.addEventListener('click', () => {
+  if (started) return;
+  started = true;
+  bgMusic.currentTime = CLIP_START;
+  bgMusic.play().catch(() => {});
+  startScreen.style.display = 'none';
+  animate();
+});
+
+bgMusic.addEventListener('timeupdate', () => {
+  if (bgMusic.currentTime >= CLIP_END || bgMusic.currentTime < CLIP_START - 1) {
+    bgMusic.currentTime = CLIP_START;
+  }
+});
 
 let width, height;
 function resize() {
@@ -39,7 +92,6 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// Короткие и емкие фразы на разных языках, чтобы не слипались
 const phrases = [
   "Я тебя люблю", "I love you", "Te amo", "Je t'aime", "Ich liebe dich",
   "Ti amo", "Eu te amo", "愛してる", "사랑해", "我爱你",
@@ -48,74 +100,108 @@ const phrases = [
   "Volim te", "Обичам те", "მიყვარხარ", "T'estimo", "Nakupenda"
 ];
 
-// Ровная форма сердца с более острым нижним углом
-function getSharpHeartPoint(t, scale) {
-  const normT = (t % (Math.PI * 2)) / (Math.PI * 2);
+// Широкая форма сердца с острым низом
+function getWideSharpHeartPoint(t, scale) {
+  const normT = ((t % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI * 2);
   let x = 0, y = 0;
 
   if (normT < 0.25) {
-    // Правая верхняя дуга
     const a = (normT / 0.25) * Math.PI;
-    x = 7.2 - 7.2 * Math.cos(a);
-    y = -7.5 - 7.2 * Math.sin(a);
+    x = 9.0 - 9.0 * Math.cos(a);
+    y = -7.0 - 7.5 * Math.sin(a);
   } else if (normT < 0.5) {
-    // Правая прямая к острому низу
     const p = (normT - 0.25) / 0.25;
-    x = 14.4 * (1 - p);
-    y = -7.5 + 26.5 * p; // удлиненный острый низ (до y = 19)
+    x = 18.0 * (1 - p);
+    y = -7.0 + 25.5 * p;
   } else if (normT < 0.75) {
-    // Левая прямая от острого низа вверх
     const p = (normT - 0.5) / 0.25;
-    x = -14.4 * p;
-    y = 19 - 26.5 * p;
+    x = -18.0 * p;
+    y = 18.5 - 25.5 * p;
   } else {
-    // Левая верхняя дуга
     const a = ((normT - 0.75) / 0.25) * Math.PI;
-    x = -7.2 - 7.2 * Math.cos(a);
-    y = -7.5 - 7.2 * Math.sin(a);
+    x = -9.0 - 9.0 * Math.cos(a);
+    y = -7.0 - 7.5 * Math.sin(a);
   }
 
   return { x: x * scale, y: y * scale };
 }
 
-// 1. Внешний контур: всего 34 слова, чтобы между ними был воздух
+// 1. Внешний контур: 130 слов, чтобы по вертикали они лежали впритык друг на друге
 const borderParticles = [];
-const totalBorder = 34;
+const totalBorder = 130;
 for (let i = 0; i < totalBorder; i++) {
   const t = (Math.PI * 2 * i) / totalBorder;
   borderParticles.push({
     t: t,
     phrase: phrases[i % phrases.length],
     progress: 0,
-    delay: i * 0.16 // медленное последовательное появление
+    delay: i * 0.035
   });
 }
 
-// 2. Внутренние слои: всего 3 разреженных слоя, чтобы слова не наезжали друг на друга
+// 2. Внутреннее заполнение: сплошная стопка строк без зазоров по вертикали
 const innerParticles = [];
-const layers = [
-  { scale: 0.74, count: 22 },
-  { scale: 0.48, count: 12 },
-  { scale: 0.22, count: 4 }
-];
+let phraseIndex = 5;
+const borderFinishTime = totalBorder * 0.035 + 0.4;
 
-let phraseIndex = 10;
-const borderFinishTime = totalBorder * 0.16 + 1.2;
+// Строим внутренние точки по строкам с шагом ровно в высоту шрифта
+function buildStackedInnerParticles() {
+  innerParticles.length = 0;
+  const baseScale = Math.min(width, height) / 45;
+  const fontSize = Math.max(8, Math.floor(baseScale * 0.74));
+  // Шаг по Y меньше высоты шрифта на 15%, чтобы слова буквально лежали друг на друге
+  const rowStep = fontSize * 0.85;
 
-layers.forEach((layer, layerIdx) => {
-  for (let i = 0; i < layer.count; i++) {
-    const t = (Math.PI * 2 * i) / layer.count + layerIdx * 0.35;
-    innerParticles.push({
-      t: t,
-      layerScale: layer.scale,
-      phrase: phrases[phraseIndex % phrases.length],
-      alpha: 0,
-      // Медленное заполнение после завершения контура
-      delay: borderFinishTime + layerIdx * 2.2 + (i / layer.count) * 1.8
+  const topY = -12.5 * baseScale;
+  const bottomY = 16.0 * baseScale;
+  let rowIndex = 0;
+
+  for (let y = topY; y <= bottomY; y += rowStep) {
+    // Вычисляем левую и правую границу внутри сердца на этой высоте y
+    const normY = y / baseScale;
+    let segments = [];
+
+    if (normY < -7.0) {
+      // Верхние две доли сердца
+      const dy = (-7.0 - normY) / 7.5;
+      if (dy <= 1) {
+        const dx = 9.0 * Math.sqrt(Math.max(0, 1 - dy * dy));
+        // Левая доля и правая доля (с отступом от контура)
+        segments.push([-9.0 - dx * 0.78, -9.0 + dx * 0.78]);
+        segments.push([9.0 - dx * 0.78, 9.0 + dx * 0.78]);
+      }
+    } else {
+      // Нижняя сужающаяся часть к острому углу
+      const p = (normY + 7.0) / 25.5;
+      const maxX = 18.0 * (1 - p) * 0.82;
+      if (maxX > 0.5) {
+        segments.push([-maxX, maxX]);
+      }
+    }
+
+    segments.forEach(([minX, maxX]) => {
+      const span = (maxX - minX) * baseScale;
+      // Сколько столбцов влезает по ширине без наезда по горизонтали
+      const cols = Math.max(1, Math.floor(span / (fontSize * 5.2)));
+      for (let c = 0; c < cols; c++) {
+        const ratio = cols === 1 ? 0.5 : c / (cols - 1);
+        const x = (minX + (maxX - minX) * ratio) * baseScale;
+        innerParticles.push({
+          targetX: x,
+          targetY: y,
+          phrase: phrases[phraseIndex % phrases.length],
+          progress: 0,
+          delay: borderFinishTime + rowIndex * 0.14 + c * 0.08
+        });
+        phraseIndex++;
+      }
     });
-    phraseIndex++;
+    rowIndex++;
   }
-});
+}
+
+buildStackedInnerParticles();
+window.addEventListener('resize', buildStackedInnerParticles);
 
 let time = 0;
 
@@ -123,59 +209,58 @@ function animate() {
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, width, height);
 
-  // Очень медленный ход времени
-  time += 0.012;
-  const baseScale = Math.min(width, height) / 42;
+  time += 0.022;
+  const baseScale = Math.min(width, height) / 45;
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Отрисовка внешнего контура
+  // Внешний контур
   borderParticles.forEach((p) => {
     if (time > p.delay) {
-      p.progress = Math.min(1, p.progress + 0.015);
+      p.progress = Math.min(1, p.progress + 0.032);
     }
 
     if (p.progress > 0) {
-      const target = getSharpHeartPoint(p.t, baseScale);
-      const currentX = width / 2 + target.x * p.progress;
-      const currentY = height / 2 + target.y * p.progress;
+      const ease = 1 - Math.pow(1 - p.progress, 3);
+      const target = getWideSharpHeartPoint(p.t, baseScale);
+      const currentX = width / 2 + target.x * ease;
+      const currentY = height / 2 + target.y * ease;
 
-      const fontSize = Math.max(9, Math.floor(baseScale * 0.75));
+      const fontSize = Math.max(9, Math.floor(baseScale * 0.8));
       ctx.font = `600 ${fontSize}px sans-serif`;
 
       ctx.shadowColor = '#ff0000';
-      ctx.shadowBlur = 8;
+      ctx.shadowBlur = 6;
       ctx.fillStyle = `rgba(255, 25, 25, ${p.progress})`;
       ctx.fillText(p.phrase, currentX, currentY);
     }
   });
 
-  // Плавное заполнение внутри
+  // Внутренние слова: вылетают маленькими из центра и ложатся друг на друга без зазоров
   innerParticles.forEach((p) => {
     if (time > p.delay) {
-      p.alpha = Math.min(0.95, p.alpha + 0.008);
+      p.progress = Math.min(1, p.progress + 0.024);
     }
 
-    if (p.alpha > 0) {
-      const target = getSharpHeartPoint(p.t, baseScale * p.layerScale);
-      const x = width / 2 + target.x;
-      const y = height / 2 + target.y;
+    if (p.progress > 0) {
+      const ease = 1 - Math.pow(1 - p.progress, 3);
+      const currentX = width / 2 + p.targetX * ease;
+      const currentY = height / 2 + p.targetY * ease;
 
-      const fontSize = Math.max(8, Math.floor(baseScale * 0.62));
-      ctx.font = `500 ${fontSize}px sans-serif`;
+      const targetFontSize = Math.max(8, Math.floor(baseScale * 0.74));
+      const currentFontSize = Math.max(2, Math.floor(targetFontSize * (0.2 + 0.8 * ease)));
 
+      ctx.font = `500 ${currentFontSize}px sans-serif`;
       ctx.shadowColor = '#cc0000';
-      ctx.shadowBlur = 5;
-      ctx.fillStyle = `rgba(235, 20, 20, ${p.alpha})`;
-      ctx.fillText(p.phrase, x, y);
+      ctx.shadowBlur = 4;
+      ctx.fillStyle = `rgba(235, 20, 20, ${Math.min(0.98, p.progress * 1.2)})`;
+      ctx.fillText(p.phrase, currentX, currentY);
     }
   });
 
   requestAnimationFrame(animate);
 }
-
-animate();
 </script>
 </body>
 </html>
