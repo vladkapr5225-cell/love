@@ -17,97 +17,142 @@ const ctx = c.getContext('2d');
 let w = c.width = innerWidth;
 let h = c.height = innerHeight;
 
-const words = [];
-const s = Math.min(w, h) / 36;
-const fontSize = Math.max(9, Math.round(s * 0.72));
+const size = Math.min(w, h) * 0.68;
+const cx = w / 2;
+const cy = h / 2 - size * 0.05;
 
-const stepX = fontSize * 3.8;
-const stepY = fontSize * 0.88;
-
-// Точная форма сердца как на фото: широкие верхние дуги, глубокая выемка и вытянутый острый низ
-function isInsidePhotoHeart(px, py) {
-  // px в диапазоне [-17.5, 17.5], py в диапазоне [-17, 13] (вверх - плюс, вниз - минус)
-  let x = Math.abs(px) / 16.5;
-  if (x > 1.02) return false;
-
-  // Верхняя граница (широкая дуга с глубокой ложбинкой по центру)
-  let topY = (Math.sqrt(Math.max(0, 1 - Math.pow(2 * x - 1, 2))) * 0.58 + 0.25) * 14.5;
-  // Скругление внешнего края сверху
-  if (x > 0.85) {
-    topY -= Math.pow((x - 0.85) / 0.17, 2) * 3.5;
-  }
-
-  // Нижняя граница (широкая вверху и плавно сужающаяся к острому нижнему кончику)
-  let bottomY = (-1.12 * Math.pow(x, 0.88) + 0.08 * Math.sin(x * Math.PI)) * 16.5;
-  // Плавный переход сбоку от верхней дуги к нижней грани
-  if (x > 0.78) {
-    bottomY += Math.pow((x - 0.78) / 0.24, 2) * 5.2;
-  }
-
-  return py <= topY && py >= bottomY;
+// Единый контур сердца (для точного совпадения слов и 3D-сердца)
+function traceHeartPath(scale = 1) {
+  const s = size * scale;
+  const topY = cy - s * 0.35;
+  ctx.beginPath();
+  ctx.moveTo(cx, topY + s * 0.22);
+  ctx.bezierCurveTo(cx, topY, cx - s * 0.5, topY, cx - s * 0.5, topY + s * 0.35);
+  ctx.bezierCurveTo(cx - s * 0.5, topY + s * 0.68, cx, topY + s * 0.88, cx, topY + s * 1.05);
+  ctx.bezierCurveTo(cx, topY + s * 0.88, cx + s * 0.5, topY + s * 0.68, cx + s * 0.5, topY + s * 0.35);
+  ctx.bezierCurveTo(cx + s * 0.5, topY, cx, topY, cx, topY + s * 0.22);
+  ctx.closePath();
 }
 
-for (let y = -16 * s; y <= 18 * s; y += stepY) {
-  for (let x = -18 * s; x <= 18 * s; x += stepX) {
-    let offsetX = (Math.round(y / stepY) % 2 === 0) ? 0 : stepX / 2;
-    let px = (x + offsetX) / s;
-    let py = -y / s;
+// Заполняем контур плотными рядами слов
+const words = [];
+const fontSize = Math.max(9, Math.round(size * 0.032));
+const stepX = fontSize * 3.8;
+const stepY = fontSize * 0.9;
 
-    if (isInsidePhotoHeart(px, py)) {
-      let dist = Math.hypot((x + offsetX) * 0.85, y);
+traceHeartPath(1);
+for (let y = cy - size * 0.5; y <= cy + size * 0.7; y += stepY) {
+  for (let x = cx - size * 0.55; x <= cx + size * 0.55; x += stepX) {
+    let offsetX = (Math.round(y / stepY) % 2 === 0) ? 0 : stepX / 2;
+    if (ctx.isPointInPath(x + offsetX, y)) {
+      let dist = Math.hypot(x + offsetX - cx, y - (cy + size * 0.1));
       words.push({
-        baseX: x + offsetX,
-        baseY: y,
-        dist: dist,
+        x: x + offsetX,
+        y: y,
         alpha: 0,
-        delay: (dist / (16 * s)) * 90 + Math.random() * 25
+        delay: (dist / (size * 0.55)) * 85 + Math.random() * 20
       });
     }
   }
 }
 
+// Отрисовка объёмного глянцевого 3D-сердца ❤️
+function draw3DHeart(opacity, beat) {
+  if (opacity <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = opacity;
+
+  // Внешнее мягкое свечение
+  ctx.shadowColor = 'rgba(255, 15, 45, 0.75)';
+  ctx.shadowBlur = 35 * beat;
+
+  traceHeartPath(beat);
+
+  // Основной 3D-градиент объёма
+  const grad = ctx.createRadialGradient(
+    cx - size * 0.16 * beat, cy - size * 0.12 * beat, size * 0.04,
+    cx, cy + size * 0.1 * beat, size * 0.62 * beat
+  );
+  grad.addColorStop(0, '#ff4d6d');
+  grad.addColorStop(0.35, '#e60026');
+  grad.addColorStop(0.8, '#990019');
+  grad.addColorStop(1, '#52000d');
+
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Сбрасываем тень для внутренних бликов
+  ctx.shadowBlur = 0;
+  ctx.clip();
+
+  // Контровой рефлекс снизу справа для глубокого 3D-объёма
+  const rimGrad = ctx.createRadialGradient(
+    cx + size * 0.25 * beat, cy + size * 0.35 * beat, size * 0.05,
+    cx + size * 0.15 * beat, cy + size * 0.25 * beat, size * 0.5 * beat
+  );
+  rimGrad.addColorStop(0, 'rgba(255, 90, 115, 0.45)');
+  rimGrad.addColorStop(1, 'rgba(255, 0, 30, 0)');
+  ctx.fillStyle = rimGrad;
+  ctx.fill();
+
+  // Глянцевый блик на верхней левой доле
+  ctx.save();
+  ctx.translate(cx - size * 0.21 * beat, cy - size * 0.14 * beat);
+  ctx.rotate(-0.55);
+  const shineGrad = ctx.createLinearGradient(0, -size * 0.1, 0, size * 0.1);
+  shineGrad.addColorStop(0, 'rgba(255, 255, 255, 0.65)');
+  shineGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = shineGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, size * 0.13 * beat, size * 0.065 * beat, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
 let frame = 0;
-function draw() {
+function animate() {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, w, h);
   frame++;
 
+  // Плавный переход с 135 по 215 кадр
+  const transition = Math.min(1, Math.max(0, (frame - 135) / 80));
+  const wordsFade = 1 - transition;
+
+  // Сердцебиение после появления 3D-сердца
   let beat = 1;
-  if (frame > 130) {
-    let t = (frame - 130) * 0.06;
-    beat = 1 + Math.pow(Math.sin(t), 6) * 0.055 + Math.pow(Math.sin(t - 0.4), 6) * 0.03;
+  if (frame > 180) {
+    let t = (frame - 180) * 0.055;
+    beat = 1 + Math.pow(Math.sin(t), 6) * 0.045 + Math.pow(Math.sin(t - 0.4), 6) * 0.025;
   }
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `bold ${Math.round(fontSize * beat)}px sans-serif`;
+  // 1. Рисуем сердце из слов (пока оно не растворилось в 3D-сердце)
+  if (wordsFade > 0) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold ${fontSize}px sans-serif`;
 
-  for (let i = 0; i < words.length; i++) {
-    let item = words[i];
-    if (frame > item.delay) {
-      item.alpha = Math.min(1, item.alpha + 0.035);
-    }
-    if (item.alpha > 0) {
-      let edgeFactor = Math.max(0.32, 1 - item.dist / (18 * s));
-      let shimmer = Math.sin(frame * 0.05 - item.dist * 0.025) * 0.18;
-      let brightness = Math.min(1, Math.max(0.25, edgeFactor + shimmer));
-
-      let r = Math.round(255 * brightness);
-      let g = Math.round(18 * brightness + (shimmer > 0 ? shimmer * 40 : 0));
-      let b = Math.round(38 * brightness);
-
-      ctx.shadowColor = '#ff0022';
-      ctx.shadowBlur = brightness > 0.8 ? 8 : 0;
-      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${item.alpha})`;
-
-      let curX = w / 2 + item.baseX * beat;
-      let curY = h / 2 + item.baseY * beat - s * 1.5;
-      ctx.fillText('I love you', curX, curY);
+    for (let i = 0; i < words.length; i++) {
+      let item = words[i];
+      if (frame > item.delay) {
+        item.alpha = Math.min(1, item.alpha + 0.035);
+      }
+      let finalAlpha = item.alpha * wordsFade;
+      if (finalAlpha > 0) {
+        ctx.fillStyle = `rgba(255, 25, 45, ${finalAlpha})`;
+        ctx.fillText('I love you', item.x, item.y);
+      }
     }
   }
-  requestAnimationFrame(draw);
+
+  // 2. Плавно проявляем 3D-сердце ❤️
+  draw3DHeart(transition, beat);
+
+  requestAnimationFrame(animate);
 }
-draw();
+animate();
 </script>
 </body>
 </html>
