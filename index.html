@@ -8,17 +8,34 @@
 <meta property="og:description" content="Нажми, чтобы открыть...">
 <meta property="og:type" content="website">
 <style>
-  body { margin: 0; padding: 0; background-color: #090507; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  canvas { display: block; }
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #000000;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  canvas {
+    display: block;
+  }
 </style>
 </head>
 <body>
 <canvas id="canvas"></canvas>
+
 <script>
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
+
 let width, height;
-function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+function resize() {
+  width = canvas.width = window.innerWidth;
+  height = canvas.height = window.innerHeight;
+}
 window.addEventListener('resize', resize);
 resize();
 
@@ -35,55 +52,130 @@ const phrases = [
   "T'estimo", "Maite zaitut", "Nakupenda", "Ngiyakuthanda", "Ek het jou lief"
 ];
 
-const totalParticles = 95;
-const particles = [];
-function getHeartPoint(t, scale) {
-  const x = 16 * Math.pow(Math.sin(t), 3);
-  const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+// Классическая ровная форма сердца с прямыми гранями
+function getStraightHeartPoint(t, scale) {
+  // t от 0 до 2*PI
+  const normT = (t % (Math.PI * 2)) / (Math.PI * 2);
+  let x = 0, y = 0;
+
+  if (normT < 0.25) {
+    // Правая верхняя дуга
+    const a = (normT / 0.25) * Math.PI;
+    x = 7.5 - 7.5 * Math.cos(a);
+    y = -6 - 7.5 * Math.sin(a);
+  } else if (normT < 0.5) {
+    // Правая ровная прямая к нижнему углу
+    const p = (normT - 0.25) / 0.25;
+    x = 15 * (1 - p);
+    y = -6 + 21 * p;
+  } else if (normT < 0.75) {
+    // Левая ровная прямая от нижнего угла вверх
+    const p = (normT - 0.5) / 0.25;
+    x = -15 * p;
+    y = 15 - 21 * p;
+  } else {
+    // Левая верхняя дуга
+    const a = ((normT - 0.75) / 0.25) * Math.PI;
+    x = -7.5 - 7.5 * Math.cos(a);
+    y = -6 - 7.5 * Math.sin(a);
+  }
+
   return { x: x * scale, y: y * scale };
 }
-for (let i = 0; i < totalParticles; i++) {
-  particles.push({ t: (Math.PI * 2 * i) / totalParticles, phrase: phrases[i % phrases.length], progress: 0, delay: i * 0.025 });
+
+// 1. Частицы для внешнего контура
+const borderParticles = [];
+const totalBorder = 80;
+for (let i = 0; i < totalBorder; i++) {
+  const t = (Math.PI * 2 * i) / totalBorder;
+  borderParticles.push({
+    t: t,
+    phrase: phrases[i % phrases.length],
+    progress: 0,
+    delay: i * 0.03
+  });
 }
 
+// 2. Внутренние слои для заполнения сердца после построения контура
+const innerParticles = [];
+const layers = [0.84, 0.68, 0.52, 0.36, 0.20];
+let innerCount = 0;
+
+layers.forEach((layerScale, layerIdx) => {
+  const countInLayer = Math.max(8, Math.floor(totalBorder * layerScale));
+  for (let i = 0; i < countInLayer; i++) {
+    const t = (Math.PI * 2 * i) / countInLayer + layerIdx * 0.2;
+    innerParticles.push({
+      t: t,
+      layerScale: layerScale,
+      phrase: phrases[(innerCount + i) % phrases.length],
+      alpha: 0,
+      // Начинают появляться плавно после завершения внешнего контура
+      delay: 2.6 + layerIdx * 0.65 + (i / countInLayer) * 0.55
+    });
+  }
+  innerCount += countInLayer;
+});
+
 let time = 0;
+
 function animate() {
-  ctx.fillStyle = 'rgba(9, 5, 7, 0.25)';
+  // Строгий черный фон
+  ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, width, height);
-  time += 0.03;
-  const baseScale = Math.min(width, height) / 42;
-  const beat = 1 + Math.sin(time * 2.5) * 0.04;
+
+  time += 0.025;
+  const baseScale = Math.min(width, height) / 38;
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  particles.forEach((p, index) => {
-    if (time > p.delay) p.progress = Math.min(1, p.progress + 0.03);
+  // Рисуем внешний контур
+  borderParticles.forEach((p) => {
+    if (time > p.delay) {
+      p.progress = Math.min(1, p.progress + 0.04);
+    }
+
     if (p.progress > 0) {
-      const target = getHeartPoint(p.t, baseScale * beat);
+      const target = getStraightHeartPoint(p.t, baseScale);
       const currentX = width / 2 + target.x * p.progress;
       const currentY = height / 2 + target.y * p.progress;
-      ctx.font = `600 ${Math.max(10, Math.floor(baseScale * 0.85))}px sans-serif`;
-      ctx.shadowColor = '#ff1a40';
-      ctx.shadowBlur = 12;
-      ctx.fillStyle = `hsla(${345 + Math.sin(time + index * 0.1) * 10}, 100%, 62%, ${p.progress})`;
-      ctx.save();
-      ctx.translate(currentX, currentY);
-      ctx.rotate(Math.sin(p.t) * 0.25);
-      ctx.fillText(p.phrase, 0, 0);
-      ctx.restore();
+
+      const fontSize = Math.max(10, Math.floor(baseScale * 0.85));
+      ctx.font = `600 ${fontSize}px sans-serif`;
+
+      ctx.shadowColor = '#ff0000';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = `rgba(255, 20, 20, ${p.progress})`;
+      // Текст рисуется ровно горизонтально без наклонов
+      ctx.fillText(p.phrase, currentX, currentY);
     }
   });
 
-  if (time > 2.2) {
-    const alpha = Math.min(1, (time - 2.2) * 0.8);
-    ctx.shadowColor = '#ff0033';
-    ctx.shadowBlur = 20;
-    ctx.fillStyle = `rgba(255, 230, 235, ${alpha})`;
-    ctx.font = `bold ${Math.max(18, Math.floor(baseScale * 1.6))}px sans-serif`;
-    ctx.fillText("Я тебя люблю ❤️", width / 2, height / 2);
-  }
+  // Плавно заполняем сердце внутри
+  innerParticles.forEach((p) => {
+    if (time > p.delay) {
+      p.alpha = Math.min(0.95, p.alpha + 0.02);
+    }
+
+    if (p.alpha > 0) {
+      const target = getStraightHeartPoint(p.t, baseScale * p.layerScale);
+      const x = width / 2 + target.x;
+      const y = height / 2 + target.y;
+
+      const fontSize = Math.max(8, Math.floor(baseScale * (0.55 + p.layerScale * 0.25)));
+      ctx.font = `500 ${fontSize}px sans-serif`;
+
+      ctx.shadowColor = '#cc0000';
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = `rgba(235, 15, 15, ${p.alpha})`;
+      ctx.fillText(p.phrase, x, y);
+    }
+  });
+
   requestAnimationFrame(animate);
 }
+
 animate();
 </script>
 </body>
