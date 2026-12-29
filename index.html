@@ -39,136 +39,135 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+// Короткие и емкие фразы на разных языках, чтобы не слипались
 const phrases = [
   "Я тебя люблю", "I love you", "Te amo", "Je t'aime", "Ich liebe dich",
   "Ti amo", "Eu te amo", "愛してる", "사랑해", "我爱你",
-  "أحبك", "Seni seviyorum", "Kocham Cię", "Ik hou van jou", "Jag älskar dig",
-  "Jeg elsker dig", "Jeg elsker deg", "Minä rakastan sinua", "Σ'αγαπώ", "Ani ohev otach",
-  "मैं तुमसे प्यार करता हूँ", "ฉันรักคุณ", "Anh yêu em", "Aku cinta kamu", "Mahal kita",
-  "Szeretlek", "Te iubesc", "Miluji tě", "Ľúbim ťa", "Обичам те",
-  "Volim te", "Ljubim te", "Aš tave myliu", "Es tevi mīlu", "Ma armastan sind",
-  "Я цябе кахаю", "Я тебе кохаю", "Мен сені сүйемін", "Men seni sevaman", "მიყვარხარ",
-  "Ես քեզ սիրում եմ", "Mən səni sevirəm", "Ég elska þig", "Is breá liom tú", "Rwy'n dy garu di",
-  "T'estimo", "Maite zaitut", "Nakupenda", "Ngiyakuthanda", "Ek het jou lief"
+  "أحبك", "Kocham Cię", "Jag älskar dig", "Σ'αγαπώ", "ฉันรักคุณ",
+  "Anh yêu em", "Mahal kita", "Szeretlek", "Te iubesc", "Miluji tě",
+  "Volim te", "Обичам те", "მიყვარხარ", "T'estimo", "Nakupenda"
 ];
 
-// Классическая ровная форма сердца с прямыми гранями
-function getStraightHeartPoint(t, scale) {
-  // t от 0 до 2*PI
+// Ровная форма сердца с более острым нижним углом
+function getSharpHeartPoint(t, scale) {
   const normT = (t % (Math.PI * 2)) / (Math.PI * 2);
   let x = 0, y = 0;
 
   if (normT < 0.25) {
     // Правая верхняя дуга
     const a = (normT / 0.25) * Math.PI;
-    x = 7.5 - 7.5 * Math.cos(a);
-    y = -6 - 7.5 * Math.sin(a);
+    x = 7.2 - 7.2 * Math.cos(a);
+    y = -7.5 - 7.2 * Math.sin(a);
   } else if (normT < 0.5) {
-    // Правая ровная прямая к нижнему углу
+    // Правая прямая к острому низу
     const p = (normT - 0.25) / 0.25;
-    x = 15 * (1 - p);
-    y = -6 + 21 * p;
+    x = 14.4 * (1 - p);
+    y = -7.5 + 26.5 * p; // удлиненный острый низ (до y = 19)
   } else if (normT < 0.75) {
-    // Левая ровная прямая от нижнего угла вверх
+    // Левая прямая от острого низа вверх
     const p = (normT - 0.5) / 0.25;
-    x = -15 * p;
-    y = 15 - 21 * p;
+    x = -14.4 * p;
+    y = 19 - 26.5 * p;
   } else {
     // Левая верхняя дуга
     const a = ((normT - 0.75) / 0.25) * Math.PI;
-    x = -7.5 - 7.5 * Math.cos(a);
-    y = -6 - 7.5 * Math.sin(a);
+    x = -7.2 - 7.2 * Math.cos(a);
+    y = -7.5 - 7.2 * Math.sin(a);
   }
 
   return { x: x * scale, y: y * scale };
 }
 
-// 1. Частицы для внешнего контура
+// 1. Внешний контур: всего 34 слова, чтобы между ними был воздух
 const borderParticles = [];
-const totalBorder = 80;
+const totalBorder = 34;
 for (let i = 0; i < totalBorder; i++) {
   const t = (Math.PI * 2 * i) / totalBorder;
   borderParticles.push({
     t: t,
     phrase: phrases[i % phrases.length],
     progress: 0,
-    delay: i * 0.03
+    delay: i * 0.16 // медленное последовательное появление
   });
 }
 
-// 2. Внутренние слои для заполнения сердца после построения контура
+// 2. Внутренние слои: всего 3 разреженных слоя, чтобы слова не наезжали друг на друга
 const innerParticles = [];
-const layers = [0.84, 0.68, 0.52, 0.36, 0.20];
-let innerCount = 0;
+const layers = [
+  { scale: 0.74, count: 22 },
+  { scale: 0.48, count: 12 },
+  { scale: 0.22, count: 4 }
+];
 
-layers.forEach((layerScale, layerIdx) => {
-  const countInLayer = Math.max(8, Math.floor(totalBorder * layerScale));
-  for (let i = 0; i < countInLayer; i++) {
-    const t = (Math.PI * 2 * i) / countInLayer + layerIdx * 0.2;
+let phraseIndex = 10;
+const borderFinishTime = totalBorder * 0.16 + 1.2;
+
+layers.forEach((layer, layerIdx) => {
+  for (let i = 0; i < layer.count; i++) {
+    const t = (Math.PI * 2 * i) / layer.count + layerIdx * 0.35;
     innerParticles.push({
       t: t,
-      layerScale: layerScale,
-      phrase: phrases[(innerCount + i) % phrases.length],
+      layerScale: layer.scale,
+      phrase: phrases[phraseIndex % phrases.length],
       alpha: 0,
-      // Начинают появляться плавно после завершения внешнего контура
-      delay: 2.6 + layerIdx * 0.65 + (i / countInLayer) * 0.55
+      // Медленное заполнение после завершения контура
+      delay: borderFinishTime + layerIdx * 2.2 + (i / layer.count) * 1.8
     });
+    phraseIndex++;
   }
-  innerCount += countInLayer;
 });
 
 let time = 0;
 
 function animate() {
-  // Строгий черный фон
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, width, height);
 
-  time += 0.025;
-  const baseScale = Math.min(width, height) / 38;
+  // Очень медленный ход времени
+  time += 0.012;
+  const baseScale = Math.min(width, height) / 42;
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Рисуем внешний контур
+  // Отрисовка внешнего контура
   borderParticles.forEach((p) => {
     if (time > p.delay) {
-      p.progress = Math.min(1, p.progress + 0.04);
+      p.progress = Math.min(1, p.progress + 0.015);
     }
 
     if (p.progress > 0) {
-      const target = getStraightHeartPoint(p.t, baseScale);
+      const target = getSharpHeartPoint(p.t, baseScale);
       const currentX = width / 2 + target.x * p.progress;
       const currentY = height / 2 + target.y * p.progress;
 
-      const fontSize = Math.max(10, Math.floor(baseScale * 0.85));
+      const fontSize = Math.max(9, Math.floor(baseScale * 0.75));
       ctx.font = `600 ${fontSize}px sans-serif`;
 
       ctx.shadowColor = '#ff0000';
-      ctx.shadowBlur = 10;
-      ctx.fillStyle = `rgba(255, 20, 20, ${p.progress})`;
-      // Текст рисуется ровно горизонтально без наклонов
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = `rgba(255, 25, 25, ${p.progress})`;
       ctx.fillText(p.phrase, currentX, currentY);
     }
   });
 
-  // Плавно заполняем сердце внутри
+  // Плавное заполнение внутри
   innerParticles.forEach((p) => {
     if (time > p.delay) {
-      p.alpha = Math.min(0.95, p.alpha + 0.02);
+      p.alpha = Math.min(0.95, p.alpha + 0.008);
     }
 
     if (p.alpha > 0) {
-      const target = getStraightHeartPoint(p.t, baseScale * p.layerScale);
+      const target = getSharpHeartPoint(p.t, baseScale * p.layerScale);
       const x = width / 2 + target.x;
       const y = height / 2 + target.y;
 
-      const fontSize = Math.max(8, Math.floor(baseScale * (0.55 + p.layerScale * 0.25)));
+      const fontSize = Math.max(8, Math.floor(baseScale * 0.62));
       ctx.font = `500 ${fontSize}px sans-serif`;
 
       ctx.shadowColor = '#cc0000';
-      ctx.shadowBlur = 6;
-      ctx.fillStyle = `rgba(235, 15, 15, ${p.alpha})`;
+      ctx.shadowBlur = 5;
+      ctx.fillStyle = `rgba(235, 20, 20, ${p.alpha})`;
       ctx.fillText(p.phrase, x, y);
     }
   });
