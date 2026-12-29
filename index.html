@@ -1,106 +1,74 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>I love you ❤️</title>
+<title>Сердце</title>
 <style>
-  body { margin: 0; background: #000; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; font-family: sans-serif; }
-  #btn { position: fixed; z-index: 10; background: none; border: 2px solid #ff1a2d; color: #ff1a2d; padding: 15px 35px; font-size: 20px; border-radius: 50px; cursor: pointer; box-shadow: 0 0 20px rgba(255,26,45,0.5); }
+  body { margin: 0; background: #000; overflow: hidden; }
+  canvas { display: block; }
 </style>
 </head>
 <body>
-<button id="btn">Нажми ❤️</button>
-<audio id="au" src="music.mp3"></audio>
 <canvas id="c"></canvas>
-
 <script>
-const c = document.getElementById('c'), ctx = c.getContext('2d'), au = document.getElementById('au');
-let w = c.width = innerWidth, h = c.height = innerHeight;
-let pts = [], t = 0, rot = 0;
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+let w = c.width = innerWidth;
+let h = c.height = innerHeight;
 
-// Плотная 3D-сетка без единого просвета (шаг 0.085 по всем осям)
-for (let y = -1.25; y <= 1.3; y += 0.075) {
-  for (let x = -1.35; x <= 1.35; x += 0.095) {
-    for (let z = -0.8; z <= 0.8; z += 0.14) {
-      let a = x*x + 2.25*z*z + y*y - 1;
-      let v = a*a*a - x*x*y*y*y - 0.1125*z*z*y*y*y;
-      if (v <= 0) {
-        pts.push({
-          x: x * 11.5,
-          y: -y * 11.5,
-          z: z * 10,
-          op: 0,
-          // Заполняется равномерно по всей площади за 3.5 секунды
-          delay: Math.random() * 3.5
-        });
-      }
+const words = [];
+const s = Math.min(w, h) / 30;
+const fontSize = Math.max(10, Math.round(s * 0.65));
+ctx.font = `bold ${fontSize}px sans-serif`;
+
+// Заполняем площадь сердца плотной сеткой без пробелов
+const stepX = fontSize * 3.8;
+const stepY = fontSize * 0.9;
+
+for (let y = -15 * s; y <= 15 * s; y += stepY) {
+  for (let x = -16 * s; x <= 16 * s; x += stepX) {
+    // Сдвигаем четные ряды для плотной кладки как кирпичики
+    let offsetX = (Math.round(y / stepY) % 2 === 0) ? 0 : stepX / 2;
+    let px = (x + offsetX) / s;
+    let py = -y / s;
+
+    // Формула сердца
+    let a = (px / 13) ** 2 + (py / 13) ** 2 - 1;
+    if (a * a * a - (px / 13) ** 2 * (py / 13) ** 3 <= 0) {
+      words.push({
+        x: w / 2 + x + offsetX,
+        y: h / 2 + y - s,
+        alpha: 0,
+        delay: Math.random() * 150
+      });
     }
   }
 }
 
-document.getElementById('btn').onclick = function() {
-  this.remove();
-  au.currentTime = 150; au.play().catch(()=>{});
-  draw();
-};
-
-au.ontimeupdate = () => { if (au.currentTime >= 205) au.currentTime = 150; };
-
+let frame = 0;
 function draw() {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, w, h);
+  frame++;
 
-  t += 0.03;
-  let s = Math.min(w, h) / 31;
-  let allFilled = true;
-
-  // Проверяем, все ли слова проявились
-  for (let i = 0; i < pts.length; i++) {
-    if (t > pts[i].delay) {
-      pts[i].op = Math.min(1, pts[i].op + 0.04);
-    }
-    if (pts[i].op < 1) allFilled = false;
-  }
-
-  // Начинает крутиться по кругу ТОЛЬКО когда 100% сердца закрасилось
-  if (allFilled) {
-    rot += 0.018;
-  }
-
-  let cos = Math.cos(rot), sin = Math.sin(rot);
-  let list = [];
-
-  for (let i = 0; i < pts.length; i++) {
-    let p = pts[i];
-    if (p.op <= 0) continue;
-    let rx = p.x * cos - p.z * sin;
-    let rz = p.z * cos + p.x * sin;
-    let persp = 36 / (36 - rz);
-    list.push({
-      x: w / 2 + rx * s * persp,
-      y: h / 2 + p.y * s * persp,
-      z: rz,
-      persp: persp,
-      op: p.op
-    });
-  }
-
-  list.sort((a, b) => a.z - b.z);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.font = `bold ${fontSize}px sans-serif`;
 
-  for (let i = 0; i < list.length; i++) {
-    let item = list[i];
-    let shade = Math.max(0.32, Math.min(1, (item.z + 9) / 15));
-    let fSize = Math.max(8, Math.round(s * 0.65 * item.persp));
-    ctx.font = `700 ${fSize}px sans-serif`;
-    ctx.fillStyle = `rgba(${Math.round(255 * shade)}, ${Math.round(12 * shade)}, ${Math.round(25 * shade)}, ${item.op})`;
-    ctx.fillText('I love you', item.x, item.y);
+  for (let i = 0; i < words.length; i++) {
+    let item = words[i];
+    if (frame > item.delay) {
+      item.alpha = Math.min(1, item.alpha + 0.03);
+    }
+    if (item.alpha > 0) {
+      ctx.fillStyle = `rgba(255, 20, 35, ${item.alpha})`;
+      ctx.fillText('I love you', item.x, item.y);
+    }
   }
-
   requestAnimationFrame(draw);
 }
+draw();
 </script>
 </body>
 </html>
