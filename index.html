@@ -1,175 +1,74 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>I love you ❤️</title>
+<title>Сердце</title>
 <style>
-  * { margin: 0; padding: 0; }
-  body { background: #000; overflow: hidden; }
+  body { margin: 0; background: #000; overflow: hidden; }
   canvas { display: block; }
 </style>
 </head>
 <body>
-<script src="https://cloudflare.com"></script>
+<canvas id="c"></canvas>
 <script>
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 1000);
-camera.position.z = innerWidth < 600 ? 33 : 26;
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+let w = c.width = innerWidth;
+let h = c.height = innerHeight;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-document.body.appendChild(renderer.domElement);
+const words = [];
+const s = Math.min(w, h) / 30;
+const fontSize = Math.max(10, Math.round(s * 0.65));
+ctx.font = `bold ${fontSize}px sans-serif`;
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.45));
-const dirLight = new THREE.DirectionalLight(0xffccd5, 1.1);
-dirLight.position.set(12, 18, 22);
-scene.add(dirLight);
-const backLight = new THREE.DirectionalLight(0xff0022, 0.6);
-backLight.position.set(-15, -10, -15);
-scene.add(backLight);
+// Заполняем площадь сердца плотной сеткой без пробелов
+const stepX = fontSize * 3.8;
+const stepY = fontSize * 0.9;
 
-const group = new THREE.Group();
-scene.add(group);
+for (let y = -15 * s; y <= 15 * s; y += stepY) {
+  for (let x = -16 * s; x <= 16 * s; x += stepX) {
+    // Сдвигаем четные ряды для плотной кладки как кирпичики
+    let offsetX = (Math.round(y / stepY) % 2 === 0) ? 0 : stepX / 2;
+    let px = (x + offsetX) / s;
+    let py = -y / s;
 
-// 1. Текстура для слов "I love you"
-const txtCanvas = document.createElement('canvas');
-txtCanvas.width = 256;
-txtCanvas.height = 64;
-const tCtx = txtCanvas.getContext('2d');
-tCtx.font = 'bold 34px sans-serif';
-tCtx.textAlign = 'center';
-tCtx.textBaseline = 'middle';
-tCtx.fillStyle = '#ff1e32';
-tCtx.fillText('I love you', 128, 32);
-const wordTex = new THREE.CanvasTexture(txtCanvas);
-
-// 2. 3D-сердце из слов "I love you"
-const sprites = [];
-const layers = 9;
-for (let l = 0; l < layers; l++) {
-  const zNorm = (l / (layers - 1)) * 2 - 1;
-  const scale = Math.sqrt(Math.max(0.05, 1 - zNorm * zNorm));
-  const count = Math.max(12, Math.round(46 * scale));
-
-  for (let i = 0; i < count; i++) {
-    const t = (Math.PI * 2 * i) / count;
-    const x = 16 * Math.pow(Math.sin(t), 3) * scale * 0.72;
-    const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * scale * 0.72 + 1.5;
-    const z = zNorm * 5.2;
-
-    const mat = new THREE.SpriteMaterial({ map: wordTex, transparent: true, opacity: 0 });
-    const sp = new THREE.Sprite(mat);
-    sp.position.set(x, y, z);
-    sp.scale.set(3.4, 0.85, 1);
-    group.add(sp);
-
-    sprites.push({
-      mesh: sp,
-      // Медленное появление слов по кругу (около 9 секунд)
-      delay: (i / count) * 7.5 + Math.abs(zNorm) * 1.8
-    });
-  }
-}
-
-// 3. 3D-модель сердца с медленной заливкой от краев к центру
-const shape = new THREE.Shape();
-for (let i = 0; i <= 120; i++) {
-  const t = (Math.PI * 2 * i) / 120;
-  const x = 16 * Math.pow(Math.sin(t), 3) * 0.72;
-  const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 0.72 + 1.5;
-  if (i === 0) shape.moveTo(x, y);
-  else shape.lineTo(x, y);
-}
-
-const geo = new THREE.ExtrudeGeometry(shape, {
-  depth: 4.5,
-  bevelEnabled: true,
-  bevelSegments: 16,
-  steps: 4,
-  bevelSize: 2.6,
-  bevelThickness: 2.8
-});
-geo.center();
-
-const pos = geo.attributes.position;
-let maxDist = 0;
-const dists = new Float32Array(pos.count);
-for (let i = 0; i < pos.count; i++) {
-  const d = Math.hypot(pos.getX(i), pos.getY(i) - 1, pos.getZ(i));
-  dists[i] = d;
-  if (d > maxDist) maxDist = d;
-}
-geo.setAttribute('aDist', new THREE.BufferAttribute(dists, 1));
-
-const fillUniforms = {
-  uThreshold: { value: maxDist + 1.0 },
-  uMaxDist: { value: maxDist }
-};
-
-const solidMat = new THREE.MeshStandardMaterial({
-  color: 0xe60022,
-  roughness: 0.28,
-  metalness: 0.15,
-  transparent: true
-});
-
-solidMat.onBeforeCompile = (shader) => {
-  shader.uniforms.uThreshold = fillUniforms.uThreshold;
-  shader.vertexShader = `
-    attribute float aDist;
-    varying float vDist;
-    ${shader.vertexShader}
-  `.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDist = aDist;');
-
-  shader.fragmentShader = `
-    uniform float uThreshold;
-    varying float vDist;
-    ${shader.fragmentShader}
-  `.replace('#include <dithering_fragment>', `
-    #include <dithering_fragment>
-    float alpha = smoothstep(uThreshold - 0.8, uThreshold + 0.2, vDist);
-    if (alpha <= 0.01) discard;
-    gl_FragColor.a *= alpha;
-  `);
-};
-
-const solidHeart = new THREE.Mesh(geo, solidMat);
-group.add(solidHeart);
-
-window.addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.position.z = innerWidth < 600 ? 33 : 26;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-
-let time = 0;
-function animate() {
-  requestAnimationFrame(animate);
-  time += 0.016;
-
-  // Этап 1 (0 - 10 сек): очень медленно рисуется 3D-сердце словами "I love you"
-  sprites.forEach((s) => {
-    if (time > s.delay) {
-      s.mesh.material.opacity = Math.min(0.95, s.mesh.material.opacity + 0.006);
+    // Формула сердца
+    let a = (px / 13) ** 2 + (py / 13) ** 2 - 1;
+    if (a * a * a - (px / 13) ** 2 * (py / 13) ** 3 <= 0) {
+      words.push({
+        x: w / 2 + x + offsetX,
+        y: h / 2 + y - s,
+        alpha: 0,
+        delay: Math.random() * 150
+      });
     }
-  });
-
-  // Этап 2 (10 - 18 сек): медленная красная заливка от краев к центру
-  if (time > 10.0 && fillUniforms.uThreshold.value > -1.0) {
-    fillUniforms.uThreshold.value -= 0.025;
   }
-
-  // Этап 3 (после 18 сек): неторопливое вращение на 360°
-  if (fillUniforms.uThreshold.value <= -0.5) {
-    group.rotation.y += 0.005;
-  }
-
-  renderer.render(scene, camera);
 }
-animate();
+
+let frame = 0;
+function draw() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, h);
+  frame++;
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold ${fontSize}px sans-serif`;
+
+  for (let i = 0; i < words.length; i++) {
+    let item = words[i];
+    if (frame > item.delay) {
+      item.alpha = Math.min(1, item.alpha + 0.03);
+    }
+    if (item.alpha > 0) {
+      ctx.fillStyle = `rgba(255, 20, 35, ${item.alpha})`;
+      ctx.fillText('I love you', item.x, item.y);
+    }
+  }
+  requestAnimationFrame(draw);
+}
+draw();
 </script>
 </body>
 </html>
