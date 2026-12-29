@@ -18,30 +18,49 @@ let w = c.width = innerWidth;
 let h = c.height = innerHeight;
 
 const words = [];
-const s = Math.min(w, h) / 30;
-const fontSize = Math.max(10, Math.round(s * 0.65));
+const s = Math.min(w, h) / 36;
+const fontSize = Math.max(9, Math.round(s * 0.72));
 
 const stepX = fontSize * 3.8;
 const stepY = fontSize * 0.88;
 
-for (let y = -15 * s; y <= 15 * s; y += stepY) {
-  for (let x = -16 * s; x <= 16 * s; x += stepX) {
+// Точная форма сердца как на фото: широкие верхние дуги, глубокая выемка и вытянутый острый низ
+function isInsidePhotoHeart(px, py) {
+  // px в диапазоне [-17.5, 17.5], py в диапазоне [-17, 13] (вверх - плюс, вниз - минус)
+  let x = Math.abs(px) / 16.5;
+  if (x > 1.02) return false;
+
+  // Верхняя граница (широкая дуга с глубокой ложбинкой по центру)
+  let topY = (Math.sqrt(Math.max(0, 1 - Math.pow(2 * x - 1, 2))) * 0.58 + 0.25) * 14.5;
+  // Скругление внешнего края сверху
+  if (x > 0.85) {
+    topY -= Math.pow((x - 0.85) / 0.17, 2) * 3.5;
+  }
+
+  // Нижняя граница (широкая вверху и плавно сужающаяся к острому нижнему кончику)
+  let bottomY = (-1.12 * Math.pow(x, 0.88) + 0.08 * Math.sin(x * Math.PI)) * 16.5;
+  // Плавный переход сбоку от верхней дуги к нижней грани
+  if (x > 0.78) {
+    bottomY += Math.pow((x - 0.78) / 0.24, 2) * 5.2;
+  }
+
+  return py <= topY && py >= bottomY;
+}
+
+for (let y = -16 * s; y <= 18 * s; y += stepY) {
+  for (let x = -18 * s; x <= 18 * s; x += stepX) {
     let offsetX = (Math.round(y / stepY) % 2 === 0) ? 0 : stepX / 2;
     let px = (x + offsetX) / s;
     let py = -y / s;
 
-    let a = (px / 13) ** 2 + (py / 13) ** 2 - 1;
-    let val = a * a * a - (px / 13) ** 2 * (py / 13) ** 3;
-    if (val <= 0) {
-      // Расстояние от центра для объёмного градиента и волн
-      let dist = Math.hypot(x + offsetX, y);
+    if (isInsidePhotoHeart(px, py)) {
+      let dist = Math.hypot((x + offsetX) * 0.85, y);
       words.push({
         baseX: x + offsetX,
         baseY: y,
         dist: dist,
         alpha: 0,
-        // Заполнение идёт красивой волной от центра к краям
-        delay: (dist / (15 * s)) * 90 + Math.random() * 25
+        delay: (dist / (16 * s)) * 90 + Math.random() * 25
       });
     }
   }
@@ -53,7 +72,6 @@ function draw() {
   ctx.fillRect(0, 0, w, h);
   frame++;
 
-  // Плавное сердцебиение после закрашивания (двойной удар тук-тук)
   let beat = 1;
   if (frame > 130) {
     let t = (frame - 130) * 0.06;
@@ -70,8 +88,7 @@ function draw() {
       item.alpha = Math.min(1, item.alpha + 0.035);
     }
     if (item.alpha > 0) {
-      // Объёмный градиент: центр ярче, края глубже + световая волна
-      let edgeFactor = Math.max(0.35, 1 - item.dist / (17 * s));
+      let edgeFactor = Math.max(0.32, 1 - item.dist / (18 * s));
       let shimmer = Math.sin(frame * 0.05 - item.dist * 0.025) * 0.18;
       let brightness = Math.min(1, Math.max(0.25, edgeFactor + shimmer));
 
@@ -84,7 +101,7 @@ function draw() {
       ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${item.alpha})`;
 
       let curX = w / 2 + item.baseX * beat;
-      let curY = h / 2 + item.baseY * beat - s;
+      let curY = h / 2 + item.baseY * beat - s * 1.5;
       ctx.fillText('I love you', curX, curY);
     }
   }
