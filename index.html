@@ -1,223 +1,111 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Для тебя ❤️</title>
-<meta property="og:title" content="Для тебя ❤️">
-<meta property="og:description" content="Открой это, пожалуйста...">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I love you ❤️</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    background: radial-gradient(circle at 50% 45%, #1f040b 0%, #070103 65%, #000000 100%);
-    overflow: hidden;
-    height: 100vh;
-    width: 100vw;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    touch-action: none;
-  }
+  * { margin: 0; padding: 0; }
+  body { background: #000; overflow: hidden; height: 100vh; width: 100vw; }
   canvas { display: block; }
-  #caption {
-    position: fixed;
-    bottom: 10%;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 88%;
-    text-align: center;
-    color: #ffe6ec;
-    font-size: clamp(17px, 4.6vw, 23px);
-    font-weight: 300;
-    letter-spacing: 0.8px;
-    text-shadow: 0 0 18px rgba(255, 45, 85, 0.9), 0 0 4px rgba(255, 255, 255, 0.4);
-    opacity: 0;
-    transition: opacity 3s ease;
-    pointer-events: none;
-  }
 </style>
 </head>
 <body>
-<canvas id="canvas"></canvas>
-<div id="caption">Ты — моё самое главное чудо ❤️</div>
-
+<canvas id="c"></canvas>
 <script>
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
-const caption = document.getElementById('caption');
-
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
 let w, h;
+
 function resize() {
-  w = canvas.width = innerWidth;
-  h = canvas.height = innerHeight;
+  w = c.width = innerWidth;
+  h = c.height = innerHeight;
 }
 window.addEventListener('resize', resize);
 resize();
 
-// Координаты касания пальцем
-const pointer = { x: -9999, y: -9999, active: false };
-window.addEventListener('pointerdown', (e) => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.active = true; });
-window.addEventListener('pointermove', (e) => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.active = true; });
-window.addEventListener('pointerup', () => { pointer.active = false; pointer.x = -9999; });
-
-// 1. Генерируем 1400 светящихся 3D-частиц, образующих объёмное сердце
-const particles = [];
-const PARTICLE_COUNT = 1400;
-
-for (let i = 0; i < PARTICLE_COUNT; i++) {
-  // Распределяем по поверхности и слегка внутри 3D-сердца
-  const u = Math.random() * Math.PI * 2;
-  const v = Math.acos(2 * Math.random() - 1);
-
-  const sinU = Math.sin(u), cosU = Math.cos(u);
-  const sinV = Math.sin(v), cosV = Math.cos(v);
-
-  // Объёмная 3D-формула сердца
-  const hx = 16 * Math.pow(sinU, 3) * sinV;
-  const hy = -(13 * cosU - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u)) * sinV;
-  const pinch = 1 - 0.35 * Math.exp(-Math.pow(hx * 0.25, 2));
-  const hz = 7.2 * cosV * pinch;
-
-  // Стартовая позиция далеко в космосе (для красивой сборки в начале)
-  const startAngle = Math.random() * Math.PI * 2;
-  const startDist = 40 + Math.random() * 60;
-
-  particles.push({
-    tx: hx, ty: hy, tz: hz,
-    x: Math.cos(startAngle) * startDist,
-    y: Math.sin(startAngle) * startDist,
-    z: (Math.random() - 0.5) * 80,
-    vx: 0, vy: 0, vz: 0,
-    size: Math.random() * 1.8 + 0.8,
-    hue: 335 + Math.random() * 28, // оттенки от рубинового до нежно-розового и золотистого
-    sparkleOffset: Math.random() * Math.PI * 2,
-    delay: Math.random() * 1.5
-  });
-}
-
-// 2. Фоновые восходящие светлячки
-const fireflies = Array.from({ length: 70 }, () => ({
-  x: Math.random() * innerWidth,
-  y: Math.random() * innerHeight,
-  r: Math.random() * 2 + 0.6,
-  speedY: Math.random() * 0.6 + 0.2,
-  drift: Math.random() * Math.PI * 2
-}));
-
-let time = 0;
-let captionShown = false;
-
-function animate() {
-  // Лёгкий эффект шлейфа для плавного свечения
-  ctx.fillStyle = 'rgba(8, 1, 3, 0.28)';
-  ctx.fillRect(0, 0, w, h);
-
-  time += 0.016;
-
-  if (time > 3.8 && !captionShown) {
-    captionShown = true;
-    caption.style.opacity = '1';
-  }
-
-  // Фоновые светлячки
-  fireflies.forEach((f) => {
-    f.y -= f.speedY;
-    f.x += Math.sin(time + f.drift) * 0.3;
-    if (f.y < -10) { f.y = h + 10; f.x = Math.random() * w; }
-    const alpha = 0.25 + Math.sin(time * 2 + f.drift) * 0.2;
-    ctx.fillStyle = `rgba(255, 160, 180, ${alpha})`;
-    ctx.beginPath();
-    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  const scale = Math.min(w, h) / 38;
-  // Живое сердцебиение (двойной удар)
-  const beat = time > 2.2
-    ? 1 + Math.pow(Math.sin(time * 3.1), 8) * 0.06 + Math.pow(Math.sin(time * 3.1 - 0.45), 8) * 0.03
-    : 1;
-
-  // Плавное 3D-покачивание/вращение
-  const rotY = Math.sin(time * 0.45) * 0.55;
-  const rotX = Math.cos(time * 0.35) * 0.12;
-  const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-  const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-
-  const projected = [];
-
-  for (let i = 0; i < particles.length; i++) {
-    const p = particles[i];
-    if (time < p.delay) continue;
-
-    // Целевая позиция с учётом сердцебиения
-    const targetX = p.tx * beat;
-    const targetY = p.ty * beat;
-    const targetZ = p.tz * beat;
-
-    // Плавное притяжение к форме сердца
-    p.vx += (targetX - p.x) * 0.035;
-    p.vy += (targetY - p.y) * 0.035;
-    p.vz += (targetZ - p.z) * 0.035;
-
-    // 3D-вращение
-    let rx = p.x * cosY - p.z * sinY;
-    let rz = p.z * cosY + p.x * sinY;
-    let ry = p.y * cosX - rz * sinX;
-    rz = rz * cosX + p.y * sinX;
-
-    const fov = 42;
-    const persp = fov / (fov - rz);
-    const sx = w / 2 + rx * scale * persp;
-    const sy = h / 2 + ry * scale * persp - scale * 1.5;
-
-    // Реакция на касание пальцем по экрану
-    if (pointer.active) {
-      const dx = sx - pointer.x;
-      const dy = sy - pointer.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 75) {
-        const force = (75 - dist) / 75;
-        p.vx += (dx / (dist || 1)) * force * 1.4;
-        p.vy += (dy / (dist || 1)) * force * 1.4;
+// Генерируем 3D-точки сердца строго по центру
+const points = [];
+for (let y = -1.25; y <= 1.3; y += 0.11) {
+  for (let x = -1.35; x <= 1.35; x += 0.15) {
+    for (let z = -0.8; z <= 0.8; z += 0.18) {
+      const a = x * x + 2.25 * z * z + y * y - 1;
+      const v = a * a * a - x * x * Math.pow(y, 3) - 0.1125 * z * z * Math.pow(y, 3);
+      if (v <= 0 && v > -0.35) {
+        points.push({
+          x: x * 11.5,
+          y: -y * 11.5,
+          z: z * 10.5,
+          alpha: 0,
+          delay: Math.random() * 2.2
+        });
       }
     }
+  }
+}
 
-    p.vx *= 0.84;
-    p.vy *= 0.84;
-    p.vz *= 0.84;
+let time = 0;
+let rot = 0;
 
-    p.x += p.vx;
-    p.y += p.vy;
-    p.z += p.vz;
+function animate() {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, h);
+  time += 0.016;
 
-    projected.push({
-      sx, sy, z: rz, persp,
-      size: p.size,
-      hue: p.hue,
-      sparkle: Math.sin(time * 4 + p.sparkleOffset)
+  const scale = Math.min(w, h) / 34;
+  let ready = 0;
+
+  for (let i = 0; i < points.length; i++) {
+    if (time > points[i].delay) {
+      points[i].alpha = Math.min(1, points[i].alpha + 0.025);
+    }
+    if (points[i].alpha >= 0.95) ready++;
+  }
+
+  // Когда сердце собралось — начинает плавно крутиться по центру
+  if (ready > points.length * 0.9) {
+    rot += 0.01;
+  }
+
+  const cos = Math.cos(rot), sin = Math.sin(rot);
+  const list = [];
+
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    if (p.alpha <= 0) continue;
+
+    const rx = p.x * cos - p.z * sin;
+    const rz = p.z * cos + p.x * sin;
+    const persp = 36 / (36 - rz);
+
+    list.push({
+      sx: w / 2 + rx * scale * persp,
+      sy: h / 2 + p.y * scale * persp,
+      z: rz,
+      persp: persp,
+      alpha: p.alpha
     });
   }
 
-  // Сортируем по глубине для честного 3D-объёма
-  projected.sort((a, b) => a.z - b.z);
+  list.sort((a, b) => a.z - b.z);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
 
-  // Режим сложения света (создаёт красивое неоновое свечение в плотных местах)
-  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    const depth = Math.max(0.28, Math.min(1, (item.z + 10) / 18));
+    const fSize = Math.max(8, Math.round(scale * 0.56 * item.persp));
 
-  for (let i = 0; i < projected.length; i++) {
-    const pt = projected[i];
-    const depth = Math.max(0.15, Math.min(1, (pt.z + 9) / 17));
-    const lightness = 45 + depth * 28 + (pt.sparkle > 0.7 ? 20 : 0);
-    const alpha = depth * 0.85;
-
-    ctx.fillStyle = `hsla(${pt.hue}, 100%, ${lightness}%, ${alpha})`;
-    ctx.beginPath();
-    ctx.arc(pt.sx, pt.sy, pt.size * pt.persp, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.font = `600 ${fSize}px sans-serif`;
+    ctx.shadowColor = '#ff142c';
+    ctx.shadowBlur = depth > 0.65 ? 8 : 0;
+    ctx.fillStyle = `rgba(${Math.round(255 * depth)}, ${Math.round(18 * depth)}, ${Math.round(35 * depth)}, ${item.alpha})`;
+    ctx.fillText('I love you', item.sx, item.sy);
   }
+  ctx.shadowBlur = 0;
 
-  ctx.globalCompositeOperation = 'source-over';
   requestAnimationFrame(animate);
 }
-
 animate();
 </script>
 </body>
