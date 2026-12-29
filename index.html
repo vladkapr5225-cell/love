@@ -1,192 +1,220 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Love you. ❤️</title>
-<meta property="og:title" content="Для тебя ❤️">
+<title>Love you.</title>
+<meta property="og:title" content="Love you.">
 <meta property="og:description" content="Нажми, чтобы открыть...">
-<meta property="og:type" content="website">
 <style>
-  body {
+  * {
     margin: 0;
     padding: 0;
-    background-color: #050203;
+    box-sizing: border-box;
+  }
+  body {
+    background-color: #000000;
     overflow: hidden;
+    width: 100vw;
+    height: 100vh;
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 100vh;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   canvas {
     display: block;
   }
-  #startScreen {
+  #overlay {
     position: fixed;
     inset: 0;
-    background: #050203;
+    background: #000000;
     display: flex;
     justify-content: center;
     align-items: center;
-    z-index: 10;
+    z-index: 100;
     cursor: pointer;
   }
-  #startBtn {
-    background: transparent;
-    border: 2px solid #ff2233;
-    color: #ff2233;
-    padding: 16px 36px;
-    font-size: 20px;
-    font-weight: 600;
-    border-radius: 50px;
-    box-shadow: 0 0 20px rgba(255, 34, 51, 0.5);
-    animation: pulse 1.5s infinite;
+  #playBtn {
+    background: none;
+    border: 1.5px solid #ff2a3c;
+    color: #ff2a3c;
+    padding: 14px 34px;
+    font-size: 18px;
+    border-radius: 30px;
+    cursor: pointer;
+    box-shadow: 0 0 18px rgba(255, 42, 60, 0.45);
   }
-  @keyframes pulse {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.06); }
+  #centerText {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -45%);
+    color: #ffffff;
+    font-size: clamp(28px, 6.5vw, 56px);
+    font-weight: 400;
+    letter-spacing: -0.5px;
+    text-shadow: 0 0 18px rgba(255, 255, 255, 0.75), 0 0 4px rgba(0, 0, 0, 0.9);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.5s ease;
+    z-index: 10;
   }
 </style>
 </head>
 <body>
 
-<div id="startScreen">
-  <button id="startBtn">Нажми ❤️</button>
+<div id="overlay">
+  <button id="playBtn">Нажми ❤️</button>
 </div>
 
-<audio id="bgMusic" src="music.mp3" preload="auto"></audio>
-<canvas id="canvas"></canvas>
+<div id="centerText">Love you.</div>
+<audio id="audio" src="music.mp3" preload="auto"></audio>
+<canvas id="scene"></canvas>
 
 <script>
-const canvas = document.getElementById('canvas');
+const canvas = document.getElementById('scene');
 const ctx = canvas.getContext('2d');
-const startScreen = document.getElementById('startScreen');
-const bgMusic = document.getElementById('bgMusic');
+const overlay = document.getElementById('overlay');
+const audio = document.getElementById('audio');
+const centerText = document.getElementById('centerText');
 
-// Отрывок припева "Love you, love you, love you" (2:30 - 3:25)
-const CLIP_START = 150;
-const CLIP_END = 205;
+const START_SEC = 150;
+const END_SEC = 205;
+let isRunning = false;
 
-let started = false;
-
-startScreen.addEventListener('click', () => {
-  if (started) return;
-  started = true;
-  bgMusic.currentTime = CLIP_START;
-  bgMusic.play().catch(() => {});
-  startScreen.style.display = 'none';
-  animate();
+overlay.addEventListener('click', () => {
+  if (isRunning) return;
+  isRunning = true;
+  audio.currentTime = START_SEC;
+  audio.play().catch(() => {});
+  overlay.style.display = 'none';
+  setTimeout(() => {
+    centerText.style.opacity = '1';
+  }, 1400);
+  render();
 });
 
-bgMusic.addEventListener('timeupdate', () => {
-  if (bgMusic.currentTime >= CLIP_END || bgMusic.currentTime < CLIP_START - 1) {
-    bgMusic.currentTime = CLIP_START;
+audio.addEventListener('timeupdate', () => {
+  if (audio.currentTime >= END_SEC || audio.currentTime < START_SEC - 1) {
+    audio.currentTime = START_SEC;
   }
 });
 
-let width, height;
-function resize() {
-  width = canvas.width = window.innerWidth;
-  height = canvas.height = window.innerHeight;
+let w, h;
+function onResize() {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
 }
-window.addEventListener('resize', resize);
-resize();
+window.addEventListener('resize', onResize);
+onResize();
 
-// Основной упор на "I love you" + фразы на других языках мира
-const phrases = [
-  "I love you", "I love you", "I love you", "Я тебя люблю", "Te amo",
-  "I love you", "Je t'aime", "Ich liebe dich", "Ti amo", "I love you",
-  "Eu te amo", "愛してる", "사랑해", "我爱你", "I love you",
-  "أحبك", "Kocham Cię", "Jag älskar dig", "Σ'αγαπώ", "I love you",
-  "ฉันรักคุณ", "Anh yêu em", "Mahal kita", "Szeretlek", "Te iubesc",
-  "Miluji tě", "Volim te", "Обичам те", "მიყვარხარ", "T'estimo", "Nakupenda"
-];
+// Настоящая 3D-поверхность сердца (x, y, z)
+function sampleHeartSurface(u, v) {
+  // u in [0, 2*PI], v in [0, PI]
+  const sinU = Math.sin(u);
+  const cosU = Math.cos(u);
+  const sinV = Math.sin(v);
+  const cosV = Math.cos(v);
 
-// Классическая широкая форма сердца с острым низом, как на скриншоте
-function getHeartPoint(t, scale) {
-  const x = 16 * Math.pow(Math.sin(t), 3);
-  const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-  return { x: x * scale * 1.08, y: y * scale * 0.96 };
+  const x = 16 * Math.pow(sinU, 3) * sinV;
+  const y = -(13 * cosU - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u)) * sinV;
+  // Объем по оси Z с характерной ложбинкой по центру (x = 0)
+  const pinch = 1 - 0.35 * Math.exp(-Math.pow(x * 0.25, 2));
+  const z = 7.5 * cosV * pinch;
+
+  return { x, y, z };
 }
 
-const particles = [];
-const totalParticles = 230; // Плотное облако слов как на фото
+const points = [];
+const COUNT = 210;
 
-for (let i = 0; i < totalParticles; i++) {
-  const t = Math.random() * Math.PI * 2;
-  // Больше слов ближе к контуру и центральной вертикальной складке для 3D-эффекта
-  const r = Math.pow(Math.random(), 0.42);
-  // Имитация 3D-глубины (z от -1 до 1)
-  const z = (Math.random() * 2 - 1) * (1 - r * 0.3);
+for (let i = 0; i < COUNT; i++) {
+  // Распределяем точки по передней и боковым граням 3D-сердца
+  const u = Math.random() * Math.PI * 2;
+  // v ближе к экватору/передней полусфере, чтобы контур и ложбинка читались четко
+  const v = Math.acos(2 * Math.random() - 1);
+  const pos = sampleHeartSurface(u, v);
 
-  particles.push({
-    t: t,
-    r: r,
-    z: z,
-    phrase: phrases[i % phrases.length],
-    alpha: 0,
-    // Слова появляются в случайном порядке в разных местах
-    delay: Math.random() * 4.5,
-    speed: 0.015 + Math.random() * 0.02
+  points.push({
+    x: pos.x,
+    y: pos.y,
+    z: pos.z,
+    opacity: 0,
+    appearAt: Math.random() * 3.8, // появление в случайных местах в разное время
+    fadeSpeed: 0.012 + Math.random() * 0.015
   });
 }
 
-// Сортируем по глубине z, чтобы передние слова перекрывали задние
-particles.sort((a, b) => a.z - b.z);
+let elapsed = 0;
 
-let time = 0;
+function render() {
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, w, h);
 
-function animate() {
-  ctx.fillStyle = '#050203';
-  ctx.fillRect(0, 0, width, height);
+  elapsed += 0.025;
+  const scale = Math.min(w, h) / 36;
+  // Легкий поворот 3D-модели как на фото (чуть повернуто влево-вверх)
+  const rotY = -0.18 + Math.sin(elapsed * 0.6) * 0.06;
+  const rotX = 0.08;
 
-  time += 0.025;
-  const baseScale = Math.min(width, height) / 38;
-  // Легкое 3D-дыхание сердца
-  const pulse = 1 + Math.sin(time * 1.8) * 0.025;
+  const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+  const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+  const projected = [];
+
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    if (elapsed > p.appearAt) {
+      p.opacity = Math.min(1, p.opacity + p.fadeSpeed);
+    }
+    if (p.opacity <= 0) continue;
+
+    // 3D вращение
+    let x1 = p.x * cosY - p.z * sinY;
+    let z1 = p.z * cosY + p.x * sinY;
+    let y2 = p.y * cosX - z1 * sinX;
+    let z2 = z1 * cosX + p.y * sinX;
+
+    // Перспектива
+    const fov = 45;
+    const persp = fov / (fov - z2);
+    const sx = w / 2 + x1 * scale * persp;
+    const sy = h / 2 + y2 * scale * persp - scale * 1.2;
+
+    projected.push({
+      sx,
+      sy,
+      z: z2,
+      persp,
+      opacity: p.opacity
+    });
+  }
+
+  // Сортировка от дальних к ближним для правильного 3D-наложения
+  projected.sort((a, b) => a.z - b.z);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  particles.forEach((p) => {
-    if (time > p.delay) {
-      p.alpha = Math.min(1, p.alpha + p.speed);
-    }
+  for (let i = 0; i < projected.length; i++) {
+    const item = projected[i];
+    // Нормализуем глубину z от 0 (зад) до 1 (перед)
+    const depth = Math.max(0, Math.min(1, (item.z + 8) / 16));
+    const fontSize = Math.max(7, Math.round(scale * 0.62 * item.persp));
 
-    if (p.alpha > 0) {
-      const pt = getHeartPoint(p.t, baseScale * p.r * pulse);
-      // Легкий 3D-сдвиг по перспективе
-      const depthScale = 1 + p.z * 0.14;
-      const x = width / 2 + pt.x * depthScale;
-      const y = height / 2 + pt.y * depthScale - baseScale * 1.5;
+    ctx.font = `500 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
 
-      const fontSize = Math.max(8, Math.floor(baseScale * 0.68 * depthScale));
-      ctx.font = `600 ${fontSize}px sans-serif`;
+    // Передние надписи ярко-красные со свечением, задние — приглушенные темно-красные
+    const alpha = item.opacity * (0.28 + depth * 0.72);
+    ctx.shadowColor = '#ff1e2d';
+    ctx.shadowBlur = depth > 0.55 ? 9 : 0;
+    ctx.fillStyle = `rgba(255, ${Math.round(35 + depth * 25)}, ${Math.round(45 + depth * 25)}, ${alpha})`;
 
-      // Яркость и свечение зависят от 3D-глубины (как на фото: передние ярко-красные, задние темнее)
-      const brightness = 0.45 + (p.z + 1) * 0.35;
-      ctx.shadowColor = '#ff1122';
-      ctx.shadowBlur = p.z > 0 ? 10 : 4;
-      ctx.fillStyle = `rgba(255, 38, 48, ${p.alpha * brightness})`;
-
-      ctx.fillText(p.phrase, x, y);
-    }
-  });
-
-  // Белая надпись "Love you." ровно в центре, как на фото
-  if (time > 1.2) {
-    const centerAlpha = Math.min(1, (time - 1.2) * 0.6);
-    const centerFontSize = Math.max(22, Math.floor(baseScale * 2.15));
-
-    ctx.font = `500 ${centerFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.85)';
-    ctx.shadowBlur = 16;
-    ctx.fillStyle = `rgba(255, 255, 255, ${centerAlpha})`;
-    ctx.fillText("Love you.", width / 2, height / 2 - baseScale * 0.8);
+    ctx.fillText('I love you', item.sx, item.sy);
   }
 
-  requestAnimationFrame(animate);
+  requestAnimationFrame(render);
 }
 </script>
 </body>
