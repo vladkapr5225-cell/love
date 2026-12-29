@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Для самой любимой ❤️</title>
+<title>Для тебя ❤️</title>
 <meta property="og:title" content="Для тебя ❤️">
-<meta property="og:description" content="Открой, когда будет минутка...">
+<meta property="og:description" content="Открой это, пожалуйста...">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
-    background: radial-gradient(circle at center, #1a0308 0%, #050102 100%);
+    background: radial-gradient(circle at 50% 45%, #1f040b 0%, #070103 65%, #000000 100%);
     overflow: hidden;
     height: 100vh;
     width: 100vw;
@@ -17,273 +17,207 @@
     touch-action: none;
   }
   canvas { display: block; }
-  #quote {
+  #caption {
     position: fixed;
-    bottom: 11%;
+    bottom: 10%;
     left: 50%;
     transform: translateX(-50%);
-    width: 90%;
+    width: 88%;
     text-align: center;
-    color: rgba(255, 235, 240, 0.92);
-    font-size: clamp(16px, 4.5vw, 22px);
+    color: #ffe6ec;
+    font-size: clamp(17px, 4.6vw, 23px);
     font-weight: 300;
-    letter-spacing: 0.6px;
-    text-shadow: 0 0 15px rgba(255, 40, 80, 0.8);
+    letter-spacing: 0.8px;
+    text-shadow: 0 0 18px rgba(255, 45, 85, 0.9), 0 0 4px rgba(255, 255, 255, 0.4);
     opacity: 0;
-    transition: opacity 2.5s ease;
+    transition: opacity 3s ease;
     pointer-events: none;
   }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div id="quote">В целом мире нет никого дороже тебя ❤️</div>
+<canvas id="canvas"></canvas>
+<div id="caption">Ты — моё самое главное чудо ❤️</div>
 
 <script>
-const c = document.getElementById('c');
-const ctx = c.getContext('2d');
-const quote = document.getElementById('quote');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const caption = document.getElementById('caption');
 
 let w, h;
 function resize() {
-  w = c.width = innerWidth;
-  h = c.height = innerHeight;
+  w = canvas.width = innerWidth;
+  h = canvas.height = innerHeight;
 }
 window.addEventListener('resize', resize);
 resize();
 
-const phrases = [
-  "Я тебя люблю", "I love you", "Te amo", "Je t'aime", "Ich liebe dich",
-  "Ti amo", "Eu te amo", "愛してる", "사랑해", "我爱你",
-  "أحبك", "Kocham Cię", "Jag älskar dig", "Σ'αγαπώ", "ฉันรักคุณ",
-  "Anh yêu em", "Mahal kita", "Szeretlek", "Te iubesc", "Miluji tě"
-];
+// Координаты касания пальцем
+const pointer = { x: -9999, y: -9999, active: false };
+window.addEventListener('pointerdown', (e) => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.active = true; });
+window.addEventListener('pointermove', (e) => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.active = true; });
+window.addEventListener('pointerup', () => { pointer.active = false; pointer.x = -9999; });
 
-// 1. Звёздная пыль и 3D-искры на фоне
-const stars = Array.from({ length: 120 }, () => ({
-  x: (Math.random() - 0.5) * 2,
-  y: (Math.random() - 0.5) * 2,
-  z: Math.random() * 1.5 + 0.2,
-  size: Math.random() * 1.8 + 0.5,
-  blink: Math.random() * Math.PI * 2
-}));
+// 1. Генерируем 1400 светящихся 3D-частиц, образующих объёмное сердце
+const particles = [];
+const PARTICLE_COUNT = 1400;
 
-// 2. 3D-облако слов вокруг сердца
-const ringWords = [];
-const totalWords = 48;
-for (let i = 0; i < totalWords; i++) {
-  const angle = (Math.PI * 2 * i) / totalWords;
-  ringWords.push({
-    angle: angle,
-    text: phrases[i % phrases.length],
-    yOffset: (Math.random() - 0.5) * 0.35,
-    radiusMult: 1.15 + (i % 3) * 0.14,
-    alpha: 0,
-    delay: i * 0.06
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  // Распределяем по поверхности и слегка внутри 3D-сердца
+  const u = Math.random() * Math.PI * 2;
+  const v = Math.acos(2 * Math.random() - 1);
+
+  const sinU = Math.sin(u), cosU = Math.cos(u);
+  const sinV = Math.sin(v), cosV = Math.cos(v);
+
+  // Объёмная 3D-формула сердца
+  const hx = 16 * Math.pow(sinU, 3) * sinV;
+  const hy = -(13 * cosU - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u)) * sinV;
+  const pinch = 1 - 0.35 * Math.exp(-Math.pow(hx * 0.25, 2));
+  const hz = 7.2 * cosV * pinch;
+
+  // Стартовая позиция далеко в космосе (для красивой сборки в начале)
+  const startAngle = Math.random() * Math.PI * 2;
+  const startDist = 40 + Math.random() * 60;
+
+  particles.push({
+    tx: hx, ty: hy, tz: hz,
+    x: Math.cos(startAngle) * startDist,
+    y: Math.sin(startAngle) * startDist,
+    z: (Math.random() - 0.5) * 80,
+    vx: 0, vy: 0, vz: 0,
+    size: Math.random() * 1.8 + 0.8,
+    hue: 335 + Math.random() * 28, // оттенки от рубинового до нежно-розового и золотистого
+    sparkleOffset: Math.random() * Math.PI * 2,
+    delay: Math.random() * 1.5
   });
 }
 
-// 3. Салют из мини-сердечек при нажатии пальцем
-const sparks = [];
-function spawnTouchHearts(tx, ty) {
-  for (let i = 0; i < 14; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const speed = Math.random() * 3.5 + 1.2;
-    sparks.push({
-      x: tx,
-      y: ty,
-      vx: Math.cos(a) * speed,
-      vy: Math.sin(a) * speed - 1.5,
-      size: Math.random() * 8 + 6,
-      life: 1,
-      hue: 340 + Math.random() * 25
-    });
-  }
-}
-
-window.addEventListener('pointerdown', (e) => spawnTouchHearts(e.clientX, e.clientY));
-window.addEventListener('pointermove', (e) => {
-  if (Math.random() < 0.35) spawnTouchHearts(e.clientX, e.clientY);
-});
-
-// Функция рисования объёмного 3D-сердца
-function drawVolumetricHeart(cx, cy, size, beat, opacity) {
-  if (opacity <= 0) return;
-  ctx.save();
-  ctx.globalAlpha = opacity;
-
-  const s = size * beat;
-  const topY = cy - s * 0.38;
-
-  // Мягкий ореол вокруг сердца
-  const glow = ctx.createRadialGradient(cx, cy, s * 0.1, cx, cy, s * 0.9);
-  glow.addColorStop(0, 'rgba(255, 20, 60, 0.35)');
-  glow.addColorStop(1, 'rgba(255, 0, 30, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(cx, cy, s * 0.9, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Контур сердца
-  ctx.beginPath();
-  ctx.moveTo(cx, topY + s * 0.24);
-  ctx.bezierCurveTo(cx, topY, cx - s * 0.52, topY, cx - s * 0.52, topY + s * 0.36);
-  ctx.bezierCurveTo(cx - s * 0.52, topY + s * 0.7, cx, topY + s * 0.9, cx, topY + s * 1.08);
-  ctx.bezierCurveTo(cx, topY + s * 0.9, cx + s * 0.52, topY + s * 0.7, cx + s * 0.52, topY + s * 0.36);
-  ctx.bezierCurveTo(cx + s * 0.52, topY, cx, topY, cx, topY + s * 0.24);
-  ctx.closePath();
-
-  // Глубокий 3D-градиент тела сердца
-  const bodyGrad = ctx.createRadialGradient(
-    cx - s * 0.16, cy - s * 0.15, s * 0.03,
-    cx, cy + s * 0.08, s * 0.65
-  );
-  bodyGrad.addColorStop(0, '#ff6b8b');
-  bodyGrad.addColorStop(0.3, '#e6002e');
-  bodyGrad.addColorStop(0.75, '#8f001d');
-  bodyGrad.addColorStop(1, '#3d000c');
-
-  ctx.shadowColor = 'rgba(255, 10, 45, 0.8)';
-  ctx.shadowBlur = 30;
-  ctx.fillStyle = bodyGrad;
-  ctx.fill();
-
-  ctx.shadowBlur = 0;
-  ctx.clip();
-
-  // Тёплый контровой свет снизу справа
-  const rim = ctx.createRadialGradient(cx + s * 0.22, cy + s * 0.32, s * 0.02, cx + s * 0.15, cy + s * 0.22, s * 0.48);
-  rim.addColorStop(0, 'rgba(255, 120, 145, 0.5)');
-  rim.addColorStop(1, 'rgba(255, 0, 40, 0)');
-  ctx.fillStyle = rim;
-  ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
-
-  // Глянцевый 3D-блик сверху слева
-  ctx.save();
-  ctx.translate(cx - s * 0.21, cy - s * 0.15);
-  ctx.rotate(-0.55);
-  const shine = ctx.createLinearGradient(0, -s * 0.09, 0, s * 0.09);
-  shine.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
-  shine.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = shine;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, s * 0.13, s * 0.06, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  ctx.restore();
-}
-
-// Мини-сердечко для салюта при касании
-function drawMiniHeart(x, y, sz, alpha, hue) {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = `hsl(${hue}, 100%, 65%)`;
-  ctx.shadowColor = `hsl(${hue}, 100%, 50%)`;
-  ctx.shadowBlur = 8;
-  ctx.beginPath();
-  ctx.moveTo(x, y + sz * 0.3);
-  ctx.bezierCurveTo(x, y, x - sz * 0.5, y, x - sz * 0.5, y + sz * 0.35);
-  ctx.bezierCurveTo(x - sz * 0.5, y + sz * 0.65, x, y + sz * 0.85, x, y + sz);
-  ctx.bezierCurveTo(x, y + sz * 0.85, x + sz * 0.5, y + sz * 0.65, x + sz * 0.5, y + sz * 0.35);
-  ctx.bezierCurveTo(x + sz * 0.5, y, x, y, x, y + sz * 0.3);
-  ctx.fill();
-  ctx.restore();
-}
+// 2. Фоновые восходящие светлячки
+const fireflies = Array.from({ length: 70 }, () => ({
+  x: Math.random() * innerWidth,
+  y: Math.random() * innerHeight,
+  r: Math.random() * 2 + 0.6,
+  speedY: Math.random() * 0.6 + 0.2,
+  drift: Math.random() * Math.PI * 2
+}));
 
 let time = 0;
-let quoteShown = false;
+let captionShown = false;
 
 function animate() {
-  ctx.clearRect(0, 0, w, h);
+  // Лёгкий эффект шлейфа для плавного свечения
+  ctx.fillStyle = 'rgba(8, 1, 3, 0.28)';
+  ctx.fillRect(0, 0, w, h);
+
   time += 0.016;
 
-  if (time > 3.2 && !quoteShown) {
-    quoteShown = true;
-    quote.style.opacity = '1';
+  if (time > 3.8 && !captionShown) {
+    captionShown = true;
+    caption.style.opacity = '1';
   }
 
-  const cx = w / 2;
-  const cy = h / 2 - Math.min(w, h) * 0.04;
-  const heartSize = Math.min(w, h) * 0.54;
-
-  // 1. Рисуем мерцающие звёзды с 3D-движением
-  stars.forEach((st) => {
-    st.y -= 0.0008 * st.z;
-    if (st.y < -1) st.y = 1;
-    const sx = cx + st.x * (w * 0.52);
-    const sy = cy + st.y * (h * 0.52);
-    const twinkle = 0.35 + Math.sin(time * 2.5 + st.blink) * 0.35;
-    ctx.fillStyle = `rgba(255, 210, 220, ${twinkle})`;
+  // Фоновые светлячки
+  fireflies.forEach((f) => {
+    f.y -= f.speedY;
+    f.x += Math.sin(time + f.drift) * 0.3;
+    if (f.y < -10) { f.y = h + 10; f.x = Math.random() * w; }
+    const alpha = 0.25 + Math.sin(time * 2 + f.drift) * 0.2;
+    ctx.fillStyle = `rgba(255, 160, 180, ${alpha})`;
     ctx.beginPath();
-    ctx.arc(sx, sy, st.size * st.z, 0, Math.PI * 2);
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  // 2. Ритм живого сердцебиения (тук-тук)
-  const beatPhase = time * 3.2;
-  const beat = 1 + Math.pow(Math.sin(beatPhase), 8) * 0.055 + Math.pow(Math.sin(beatPhase - 0.45), 8) * 0.03;
-  const heartOpacity = Math.min(1, time * 0.45);
+  const scale = Math.min(w, h) / 38;
+  // Живое сердцебиение (двойной удар)
+  const beat = time > 2.2
+    ? 1 + Math.pow(Math.sin(time * 3.1), 8) * 0.06 + Math.pow(Math.sin(time * 3.1 - 0.45), 8) * 0.03
+    : 1;
 
-  // 3. Вращающееся 3D-кольцо из слов (делим на задний и передний план)
-  const projectedWords = ringWords.map((rw) => {
-    if (time > rw.delay) rw.alpha = Math.min(1, rw.alpha + 0.02);
-    const a = rw.angle + time * 0.35;
-    const rx = Math.cos(a) * heartSize * 0.72 * rw.radiusMult;
-    const rz = Math.sin(a); // от -1 (сзади) до 1 (спереди)
-    const ry = Math.sin(a * 2) * heartSize * 0.14 + rw.yOffset * heartSize;
-    const persp = 1 + rz * 0.22;
-    return {
-      x: cx + rx * persp,
-      y: cy + ry * persp,
-      z: rz,
-      persp: persp,
-      text: rw.text,
-      alpha: rw.alpha
-    };
-  });
+  // Плавное 3D-покачивание/вращение
+  const rotY = Math.sin(time * 0.45) * 0.55;
+  const rotX = Math.cos(time * 0.35) * 0.12;
+  const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+  const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+  const projected = [];
 
-  // Слова на ЗАДНЕМ плане (пролетают за 3D-сердцем)
-  projectedWords.filter(w => w.z < 0 && w.alpha > 0).forEach((pw) => {
-    const fSize = Math.max(9, Math.round(heartSize * 0.052 * pw.persp));
-    ctx.font = `500 ${fSize}px sans-serif`;
-    ctx.fillStyle = `rgba(255, 70, 100, ${pw.alpha * (0.35 + (pw.z + 1) * 0.25)})`;
-    ctx.fillText(pw.text, pw.x, pw.y);
-  });
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    if (time < p.delay) continue;
 
-  // Само объёмное 3D-сердце в центре
-  drawVolumetricHeart(cx, cy, heartSize, beat, heartOpacity);
+    // Целевая позиция с учётом сердцебиения
+    const targetX = p.tx * beat;
+    const targetY = p.ty * beat;
+    const targetZ = p.tz * beat;
 
-  // Слова на ПЕРЕДНЕМ плане (пролетают перед 3D-сердцем)
-  projectedWords.filter(w => w.z >= 0 && w.alpha > 0).forEach((pw) => {
-    const fSize = Math.max(10, Math.round(heartSize * 0.055 * pw.persp));
-    ctx.font = `600 ${fSize}px sans-serif`;
-    ctx.shadowColor = 'rgba(255, 20, 60, 0.7)';
-    ctx.shadowBlur = 8;
-    ctx.fillStyle = `rgba(255, 215, 225, ${pw.alpha * (0.65 + pw.z * 0.35)})`;
-    ctx.fillText(pw.text, pw.x, pw.y);
-    ctx.shadowBlur = 0;
-  });
+    // Плавное притяжение к форме сердца
+    p.vx += (targetX - p.x) * 0.035;
+    p.vy += (targetY - p.y) * 0.035;
+    p.vz += (targetZ - p.z) * 0.035;
 
-  // 4. Отрисовка салюта из мини-сердечек при нажатии пальцем
-  for (let i = sparks.length - 1; i >= 0; i--) {
-    const sp = sparks[i];
-    sp.x += sp.vx;
-    sp.y += sp.vy;
-    sp.vy += 0.04;
-    sp.life -= 0.018;
-    if (sp.life <= 0) {
-      sparks.splice(i, 1);
-    } else {
-      drawMiniHeart(sp.x, sp.y, sp.size, sp.life, sp.hue);
+    // 3D-вращение
+    let rx = p.x * cosY - p.z * sinY;
+    let rz = p.z * cosY + p.x * sinY;
+    let ry = p.y * cosX - rz * sinX;
+    rz = rz * cosX + p.y * sinX;
+
+    const fov = 42;
+    const persp = fov / (fov - rz);
+    const sx = w / 2 + rx * scale * persp;
+    const sy = h / 2 + ry * scale * persp - scale * 1.5;
+
+    // Реакция на касание пальцем по экрану
+    if (pointer.active) {
+      const dx = sx - pointer.x;
+      const dy = sy - pointer.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 75) {
+        const force = (75 - dist) / 75;
+        p.vx += (dx / (dist || 1)) * force * 1.4;
+        p.vy += (dy / (dist || 1)) * force * 1.4;
+      }
     }
+
+    p.vx *= 0.84;
+    p.vy *= 0.84;
+    p.vz *= 0.84;
+
+    p.x += p.vx;
+    p.y += p.vy;
+    p.z += p.vz;
+
+    projected.push({
+      sx, sy, z: rz, persp,
+      size: p.size,
+      hue: p.hue,
+      sparkle: Math.sin(time * 4 + p.sparkleOffset)
+    });
   }
 
+  // Сортируем по глубине для честного 3D-объёма
+  projected.sort((a, b) => a.z - b.z);
+
+  // Режим сложения света (создаёт красивое неоновое свечение в плотных местах)
+  ctx.globalCompositeOperation = 'lighter';
+
+  for (let i = 0; i < projected.length; i++) {
+    const pt = projected[i];
+    const depth = Math.max(0.15, Math.min(1, (pt.z + 9) / 17));
+    const lightness = 45 + depth * 28 + (pt.sparkle > 0.7 ? 20 : 0);
+    const alpha = depth * 0.85;
+
+    ctx.fillStyle = `hsla(${pt.hue}, 100%, ${lightness}%, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(pt.sx, pt.sy, pt.size * pt.persp, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.globalCompositeOperation = 'source-over';
   requestAnimationFrame(animate);
 }
+
 animate();
 </script>
 </body>
