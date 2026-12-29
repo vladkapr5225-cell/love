@@ -3,55 +3,50 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Для тебя ❤️ Love you.</title>
+<title>Для тебя ❤️</title>
 <style>
   body { margin: 0; background: #050002; overflow: hidden; height: 100vh; font-family: sans-serif; touch-action: none; }
   #btn { position: fixed; inset: 0; margin: auto; width: 170px; height: 54px; background: #000; border: 2px solid #ff1e38; color: #ff1e38; font-size: 19px; border-radius: 50px; z-index: 20; cursor: pointer; box-shadow: 0 0 20px #ff1e38; }
-  #wTxt { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); color: #fff; font-size: 38px; text-shadow: 0 0 15px #fff; opacity: 0; transition: 2.5s; pointer-events: none; z-index: 10; }
-  #bTxt { position: fixed; bottom: 8%; width: 100%; text-align: center; color: #ffe6ec; font-size: 18px; text-shadow: 0 0 12px #ff1e38; opacity: 0; transition: 2.5s; pointer-events: none; z-index: 10; }
 </style>
 </head>
 <body>
 <button id="btn">Нажми ❤️</button>
-<div id="wTxt">Love you.</div>
-<div id="bTxt">В целом мире нет никого дороже тебя ❤️</div>
 <audio id="au" src="music.mp3"></audio>
 <canvas id="c"></canvas>
 <script>
 const c = document.getElementById('c'), ctx = c.getContext('2d'), au = document.getElementById('au');
 let w = c.width = innerWidth, h = c.height = innerHeight, t = 0, rot = 0, sp = [];
 const ph = ["Я тебя люблю","I love you","Te amo","Je t'aime","Ich liebe dich","Ti amo","Eu te amo","愛してる","사랑해","我爱你","أحبك","Kocham Cię","Jag älskar dig","Σ'αγαπώ","ฉันรักคุณ","Anh yêu em","Mahal kita","Szeretlek","Te iubesc","Miluji tě"];
-const stars = Array.from({length: 80}, () => ({x: Math.random()*w, y: Math.random()*h, r: Math.random()*1.5+0.5, s: Math.random()*0.25+0.1}));
+const stars = Array.from({length: 80}, () => ({x: Math.random()*w, y: Math.random()*h, r: Math.random()*1.5+0.5, s: Math.random()*0.06+0.03}));
 const pts3D = [];
+
 for (let i = 0; i < 180; i++) {
   let yn = 1 - (i/179)*2, rad = Math.sqrt(1 - yn*yn), th = Math.PI*(3 - Math.sqrt(5))*i;
   let u = Math.atan2(Math.cos(th)*rad, Math.sin(th)*rad), v = Math.acos(yn);
   let hx = 16*Math.pow(Math.sin(u),3)*Math.sin(v), hy = -(13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u))*Math.sin(v);
-  pts3D.push({x: hx*0.75, y: hy*0.75, z: 7.2*Math.cos(v)*0.75, txt: i%2 ? "I love you" : ph[i%ph.length], d: Math.random()*4.5, a: 0});
+  pts3D.push({x: hx*0.75, y: hy*0.75, z: 7.2*Math.cos(v)*0.75, txt: i%2 ? "I love you" : ph[i%ph.length], d: Math.random()*10, a: 0});
 }
 
 document.getElementById('btn').onclick = function() {
   this.remove(); au.currentTime = 150; au.play().catch(()=>{});
-  setTimeout(() => document.getElementById('wTxt').style.opacity = 1, 4000);
-  setTimeout(() => document.getElementById('bTxt').style.opacity = 1, 6000);
   loop();
 };
 au.ontimeupdate = () => { if (au.currentTime >= 205) au.currentTime = 150; };
 window.onpointerdown = window.onpointermove = (e) => {
-  for (let i = 0; i < 5; i++) sp.push({x: e.clientX, y: e.clientY, vx: (Math.random()-.5)*4, vy: (Math.random()-.5)*4-0.8, l: 1});
+  for (let i = 0; i < 5; i++) sp.push({x: e.clientX, y: e.clientY, vx: (Math.random()-.5)*1.5, vy: (Math.random()-.5)*1.5-0.3, l: 1});
 };
 
 function loop() {
   ctx.fillStyle = 'rgba(5,0,2,0.35)'; ctx.fillRect(0, 0, w, h);
-  t += 0.016; if (t > 3.5) rot += 0.004;
-  let cx = w/2, cy = h/2 - 15, s = Math.min(w, h)/33;
-  let beat = 1 + Math.pow(Math.sin(t*2.0), 8)*0.045;
+  t += 0.0025; if (t > 2.0) rot += 0.0008;
+  let cx = w/2, cy = h/2, s = Math.min(w, h)/33;
+  let beat = 1 + Math.pow(Math.sin(t*1.5), 8)*0.035;
 
   stars.forEach(st => { st.y -= st.s; if (st.y < 0) st.y = h; ctx.fillStyle = 'rgba(255,190,205,0.4)'; ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, 6.28); ctx.fill(); });
 
   let cos = Math.cos(rot), sin = Math.sin(rot), list = [];
   pts3D.forEach(p => {
-    if (t > p.d) p.a = Math.min(1, p.a + 0.012);
+    if (t > p.d) p.a = Math.min(1, p.a + 0.003);
     let rx = (p.x*cos - p.z*sin)*beat, rz = (p.z*cos + p.x*sin)*beat, persp = 36/(36 - rz);
     list.push({x: cx + rx*s*persp, y: cy + p.y*beat*s*persp, z: rz, persp, txt: p.txt, a: p.a});
   });
@@ -65,15 +60,8 @@ function loop() {
     ctx.fillText(i.txt, i.x, i.y);
   });
 
-  for (let i = 0; i < 30; i++) {
-    let a = (6.28*i)/30 + t*0.14, rx = Math.cos(a)*s*13, rz = Math.sin(a), p = 1 + rz*0.2;
-    ctx.font = `${Math.round(s*0.5*p)}px sans-serif`;
-    ctx.fillStyle = `rgba(255,200,215,${0.35 + (rz+1)*0.3})`;
-    ctx.fillText(ph[i%ph.length], cx + rx*p, cy + Math.sin(a*2)*s*2*p);
-  }
-
   sp.forEach((p, i) => {
-    p.x += p.vx; p.y += p.vy; p.l -= 0.02;
+    p.x += p.vx; p.y += p.vy; p.l -= 0.008;
     if (p.l <= 0) sp.splice(i, 1);
     else { ctx.fillStyle = `rgba(255,40,70,${p.l})`; ctx.fillText('❤️', p.x, p.y); }
   });
